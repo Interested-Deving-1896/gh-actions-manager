@@ -19,165 +19,42 @@ import (
 // Config represents the Github Actions Manager configuration.
 type Config struct {
 	Defaults struct {
-		Architecture string `yaml:"architecture"`
-		CPU          int    `yaml:"cpu"`
-		Memory       string `yaml:"memory"`
-		Disk         string `yaml:"disk"`
-		Image        string `yaml:"image"`
-	} `yaml:"defaults"`
-
+		Architecture string \`yaml:"architecture"\`
+		CPU          int    \`yaml:"cpu"\`
+		Memory       string \`yaml:"memory"\`
+		Disk         string \`yaml:"disk"\`
+		Image        string \`yaml:"image"\`
+	} \`yaml:"defaults"\`
 	Daemon struct {
-		Listen string `yaml:"listen"`
-	} `yaml:"daemon"`
-
+		Listen string \`yaml:"listen"\`
+	} \`yaml:"daemon"\`
 	Incus struct {
 		Client struct {
-			Certificate string `yaml:"certificate"`
-			Key         string `yaml:"key"`
-		} `yaml:"client"`
-
-		Project string `yaml:"project"`
-
+			Certificate string \`yaml:"certificate"\`
+			Key         string \`yaml:"key"\`
+		} \`yaml:"client"\`
+		Project string \`yaml:"project"\`
 		Server struct {
-			URL         string `yaml:"url"`
-			Certificate string `yaml:"certificate"`
-		} `yaml:"server"`
-	} `yaml:"incus"`
-
+			URL         string \`yaml:"url"\`
+			Certificate string \`yaml:"certificate"\`
+		} \`yaml:"server"\`
+	} \`yaml:"incus"\`
 	Github struct {
 		Agent struct {
-			Version string `yaml:"version"`
-		} `yaml:"agent"`
-
-		Token string `yaml:"token"`
-
+			Version string \`yaml:"version"\`
+		} \`yaml:"agent"\`
+		Token string \`yaml:"token"\`
 		Webhook struct {
-			Key string `yaml:"key"`
-		} `yaml:"webhook"`
-	} `yaml:"github"`
+			Key string \`yaml:"key"\`
+		} \`yaml:"webhook"\`
+	} \`yaml:"github"\`
 }
 
 var config *Config
 
-var versionPattern = regexp.MustCompile(`^[0-9]+\\.[0-9]+\\.[0-9]+// Package main is used for the gh-actions-manager daemon.
-package main
-
-import (
-	"bytes"
-	"errors"
-	"fmt"
-	"io"
-	"log/slog"
-	"net/http"
-	"os"
-	"regexp"
-	"strings"
-	"time"
-
-	"gopkg.in/yaml.v3"
-)
-
-// Config represents the Github Actions Manager configuration.
-type Config struct {
-	Defaults struct {
-		Architecture string `yaml:"architecture"`
-		CPU          int    `yaml:"cpu"`
-		Memory       string `yaml:"memory"`
-		Disk         string `yaml:"disk"`
-		Image        string `yaml:"image"`
-	} `yaml:"defaults"`
-
-	Daemon struct {
-		Listen string `yaml:"listen"`
-	} `yaml:"daemon"`
-
-	Incus struct {
-		Client struct {
-			Certificate string `yaml:"certificate"`
-			Key         string `yaml:"key"`
-		} `yaml:"client"`
-
-		Project string `yaml:"project"`
-
-		Server struct {
-			URL         string `yaml:"url"`
-			Certificate string `yaml:"certificate"`
-		} `yaml:"server"`
-	} `yaml:"incus"`
-
-	Github struct {
-		Agent struct {
-			Version string `yaml:"version"`
-		} `yaml:"agent"`
-
-		Token string `yaml:"token"`
-
-		Webhook struct {
-			Key string `yaml:"key"`
-		} `yaml:"webhook"`
-	} `yaml:"github"`
-}
-
-)
-var imageAliasPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}// Package main is used for the gh-actions-manager daemon.
-package main
-
-import (
-	"bytes"
-	"errors"
-	"fmt"
-	"io"
-	"log/slog"
-	"net/http"
-	"os"
-	"regexp"
-	"strings"
-	"time"
-
-	"gopkg.in/yaml.v3"
-)
-
-// Config represents the Github Actions Manager configuration.
-type Config struct {
-	Defaults struct {
-		Architecture string `yaml:"architecture"`
-		CPU          int    `yaml:"cpu"`
-		Memory       string `yaml:"memory"`
-		Disk         string `yaml:"disk"`
-		Image        string `yaml:"image"`
-	} `yaml:"defaults"`
-
-	Daemon struct {
-		Listen string `yaml:"listen"`
-	} `yaml:"daemon"`
-
-	Incus struct {
-		Client struct {
-			Certificate string `yaml:"certificate"`
-			Key         string `yaml:"key"`
-		} `yaml:"client"`
-
-		Project string `yaml:"project"`
-
-		Server struct {
-			URL         string `yaml:"url"`
-			Certificate string `yaml:"certificate"`
-		} `yaml:"server"`
-	} `yaml:"incus"`
-
-	Github struct {
-		Agent struct {
-			Version string `yaml:"version"`
-		} `yaml:"agent"`
-
-		Token string `yaml:"token"`
-
-		Webhook struct {
-			Key string `yaml:"key"`
-		} `yaml:"webhook"`
-	} `yaml:"github"`
-}
-
+var (
+	versionPattern    = regexp.MustCompile("^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$")
+	imageAliasPattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 )
 
 func loadConfig(data []byte) (*Config, error) {
@@ -249,7 +126,6 @@ func main() {
 		slog.Error("invalid configuration", "err", err)
 		os.Exit(1)
 	}
-
 	if err = ghConnect(); err != nil {
 		slog.Error("failed to connect to GitHub", "err", err)
 		os.Exit(1)
