@@ -60,6 +60,11 @@ runcmd:
   - poweroff
 `))
 
+func shellQuote(value string) string {
+	// Quote one value for the POSIX shell command embedded in cloud-init.
+	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
+}
+
 func incusUserData(arch string, labels []string, repo string, token string) string {
 	// Render the cloud-init data.
 	var agentArch string
@@ -76,11 +81,11 @@ func incusUserData(arch string, labels []string, repo string, token string) stri
 
 	sb := &strings.Builder{}
 	err := incusCloudInitTpl.Execute(sb, map[string]any{
-		"agentVersion": config.Github.Agent.Version,
+		"agentVersion": shellQuote(config.Github.Agent.Version),
 		"agentArch":    agentArch,
-		"repo":         repo,
-		"token":        token,
-		"labels":       strings.Join(labels, ","),
+		"repo":         shellQuote(repo),
+		"token":        shellQuote(token),
+		"labels":       shellQuote(strings.Join(labels, ",")),
 	})
 	if err != nil {
 		return ""
