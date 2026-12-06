@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -58,6 +59,127 @@ type Config struct {
 
 var config *Config
 
+var versionPattern = regexp.MustCompile(`^[0-9]+\\.[0-9]+\\.[0-9]+// Package main is used for the gh-actions-manager daemon.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Config represents the Github Actions Manager configuration.
+type Config struct {
+	Defaults struct {
+		Architecture string `yaml:"architecture"`
+		CPU          int    `yaml:"cpu"`
+		Memory       string `yaml:"memory"`
+		Disk         string `yaml:"disk"`
+		Image        string `yaml:"image"`
+	} `yaml:"defaults"`
+
+	Daemon struct {
+		Listen string `yaml:"listen"`
+	} `yaml:"daemon"`
+
+	Incus struct {
+		Client struct {
+			Certificate string `yaml:"certificate"`
+			Key         string `yaml:"key"`
+		} `yaml:"client"`
+
+		Project string `yaml:"project"`
+
+		Server struct {
+			URL         string `yaml:"url"`
+			Certificate string `yaml:"certificate"`
+		} `yaml:"server"`
+	} `yaml:"incus"`
+
+	Github struct {
+		Agent struct {
+			Version string `yaml:"version"`
+		} `yaml:"agent"`
+
+		Token string `yaml:"token"`
+
+		Webhook struct {
+			Key string `yaml:"key"`
+		} `yaml:"webhook"`
+	} `yaml:"github"`
+}
+
+)
+var imageAliasPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}// Package main is used for the gh-actions-manager daemon.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Config represents the Github Actions Manager configuration.
+type Config struct {
+	Defaults struct {
+		Architecture string `yaml:"architecture"`
+		CPU          int    `yaml:"cpu"`
+		Memory       string `yaml:"memory"`
+		Disk         string `yaml:"disk"`
+		Image        string `yaml:"image"`
+	} `yaml:"defaults"`
+
+	Daemon struct {
+		Listen string `yaml:"listen"`
+	} `yaml:"daemon"`
+
+	Incus struct {
+		Client struct {
+			Certificate string `yaml:"certificate"`
+			Key         string `yaml:"key"`
+		} `yaml:"client"`
+
+		Project string `yaml:"project"`
+
+		Server struct {
+			URL         string `yaml:"url"`
+			Certificate string `yaml:"certificate"`
+		} `yaml:"server"`
+	} `yaml:"incus"`
+
+	Github struct {
+		Agent struct {
+			Version string `yaml:"version"`
+		} `yaml:"agent"`
+
+		Token string `yaml:"token"`
+
+		Webhook struct {
+			Key string `yaml:"key"`
+		} `yaml:"webhook"`
+	} `yaml:"github"`
+}
+
+)
+
 func loadConfig(data []byte) (*Config, error) {
 	cfg := &Config{}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -91,8 +213,12 @@ func validateConfig(cfg *Config) error {
 	if cfg.Defaults.CPU < 1 || cfg.Defaults.CPU > 64 {
 		return errors.New("defaults.cpu must be between 1 and 64")
 	}
-	if cfg.Defaults.Memory == "" || cfg.Defaults.Disk == "" || cfg.Defaults.Image == "" {
-		return errors.New("defaults.memory, defaults.disk and defaults.image are required")
+	if cfg.Defaults.Memory == "" || cfg.Defaults.Disk == "" || cfg.Defaults.Image == "" ||
+		!resourcePattern.MatchString(cfg.Defaults.Memory) || !resourcePattern.MatchString(cfg.Defaults.Disk) {
+		return errors.New("defaults.memory and defaults.disk must be valid Incus sizes, and defaults.image is required")
+	}
+	if !imageAliasPattern.MatchString(cfg.Defaults.Image) || strings.Contains(cfg.Defaults.Image, "..") || strings.HasPrefix(cfg.Defaults.Image, "/") {
+		return errors.New("defaults.image must be a safe image alias")
 	}
 	if cfg.Incus.Server.URL == "" || cfg.Incus.Project == "" ||
 		cfg.Incus.Client.Certificate == "" || cfg.Incus.Client.Key == "" ||
@@ -102,8 +228,8 @@ func validateConfig(cfg *Config) error {
 	if strings.TrimSpace(cfg.Github.Token) == "" || strings.TrimSpace(cfg.Github.Webhook.Key) == "" {
 		return errors.New("GitHub API token and webhook secret are required")
 	}
-	if cfg.Github.Agent.Version == "" {
-		return errors.New("github.agent.version is required")
+	if !versionPattern.MatchString(cfg.Github.Agent.Version) {
+		return errors.New("github.agent.version must be a numeric x.y.z release")
 	}
 	return nil
 }
