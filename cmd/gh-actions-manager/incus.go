@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -38,7 +39,7 @@ func incusConnect() error {
 	return nil
 }
 
-var incusCloudInitTpl = template.Must(template.New("incusCloudInitTpl").Parse(`#cloud-config:
+var incusCloudInitTpl = template.Must(template.New("incusCloudInitTpl").Parse(`#cloud-config
 package_update: true
 package_upgrade: true
 
@@ -60,6 +61,11 @@ runcmd:
   - poweroff
 `))
 
+func shellQuote(value string) string {
+	// Quote one value for the POSIX shell command embedded in cloud-init.
+	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
+}
+
 func incusUserData(arch string, labels []string, repo string, token string) string {
 	// Render the cloud-init data.
 	var agentArch string
@@ -76,11 +82,11 @@ func incusUserData(arch string, labels []string, repo string, token string) stri
 
 	sb := &strings.Builder{}
 	err := incusCloudInitTpl.Execute(sb, map[string]any{
-		"agentVersion": config.Github.Agent.Version,
+		"agentVersion": shellQuote(config.Github.Agent.Version),
 		"agentArch":    agentArch,
-		"repo":         repo,
-		"token":        token,
-		"labels":       strings.Join(labels, ","),
+		"repo":         shellQuote(repo),
+		"token":        shellQuote(token),
+		"labels":       shellQuote(strings.Join(labels, ",")),
 	})
 	if err != nil {
 		return ""
@@ -90,6 +96,15 @@ func incusUserData(arch string, labels []string, repo string, token string) stri
 }
 
 func incusSpawnInstance(name string, labels []string, os string, arch string, cpu int, memory string, disk string, repo string, token string) error {
+	// Validate local inputs before contacting the daemon.
+	if incusClient == nil {
+		return errors.New("Incus client is not initialized")
+	}
+	userData := incusUserData(arch, labels, repo, token)
+	if userData == "" {
+		return errors.New("failed to render runner cloud-init user data")
+	}
+
 	// Setup a reverter.
 	reverter := revert.New()
 	defer reverter.Fail()
@@ -107,7 +122,7 @@ func incusSpawnInstance(name string, labels []string, os string, arch string, cp
 			Config: map[string]string{
 				"limits.cpu":           strconv.Itoa(cpu),
 				"limits.memory":        memory,
-				"cloud-init.user-data": incusUserData(arch, labels, repo, token),
+				"cloud-init.user-data": userData,
 			},
 			Ephemeral: true,
 		},
@@ -140,9 +155,20 @@ func incusSpawnInstance(name string, labels []string, os string, arch string, cp
 		return err
 	}
 
-	// Override the disk entry.
-	inst.Devices["root"] = inst.ExpandedDevices["root"]
-	inst.Devices["root"]["size"] = disk
+	// Override the disk entry only after verifying the image exposes a root device.
+	rootDevice, ok := inst.ExpandedDevices["root"]
+	if !ok || rootDevice == nil {
+		return errors.New("Incus image has no expanded root device")
+	}
+	if inst.Devices == nil {
+		inst.Devices = make(map[string]map[string]string)
+	}
+	rootConfig := make(map[string]string, len(rootDevice))
+	for key, value := range rootDevice {
+		rootConfig[key] = value
+	}
+	rootConfig["size"] = disk
+	inst.Devices["root"] = rootConfig
 
 	// Update the instance config.
 	op, err = incusClient.UpdateInstance(name, inst.InstancePut, etag)
