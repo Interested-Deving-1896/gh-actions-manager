@@ -38,7 +38,7 @@ func incusConnect() error {
 	return nil
 }
 
-var incusCloudInitTpl = template.Must(template.New("incusCloudInitTpl").Parse(`#cloud-config:
+var incusCloudInitTpl = template.Must(template.New("incusCloudInitTpl").Parse(`#cloud-config
 package_update: true
 package_upgrade: true
 
