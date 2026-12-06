@@ -41,19 +41,19 @@ var (
 var ghClient *github.Client
 
 type ghWebhook struct {
-	Action string \`json:"action"\`
+	Action string `json:"action"`
 	Workflow struct {
-		URL    string   \`json:"html_url"\`
-		ID     int64    \`json:"id"\`
-		Name   string   \`json:"name"\`
-		Labels []string \`json:"labels"\`
-	} \`json:"workflow_job"\`
+		URL    string   `json:"html_url"`
+		ID     int64    `json:"id"`
+		Name   string   `json:"name"`
+		Labels []string `json:"labels"`
+	} `json:"workflow_job"`
 	Repository struct {
-		Name string \`json:"name"\`
+		Name string `json:"name"`
 		Owner struct {
-			Login string \`json:"login"\`
-		} \`json:"owner"\`
-	} \`json:"repository"\`
+			Login string `json:"login"`
+		} `json:"owner"`
+	} `json:"repository"`
 }
 
 func normalizeResource(value string) string {
