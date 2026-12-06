@@ -2,9 +2,13 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -53,45 +57,91 @@ type Config struct {
 
 var config *Config
 
+func loadConfig(data []byte) (*Config, error) {
+	cfg := &Config{}
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(cfg); err != nil {
+		return nil, fmt.Errorf("decode configuration: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err == nil {
+		return nil, errors.New("configuration must contain exactly one YAML document")
+	}
+	if err := validateConfig(cfg); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func validateConfig(cfg *Config) error {
+	if cfg == nil {
+		return errors.New("configuration is required")
+	}
+	if cfg.Daemon.Listen == "" {
+		return errors.New("daemon.listen is required")
+	}
+	if cfg.Defaults.Architecture != "amd64" && cfg.Defaults.Architecture != "arm64" {
+		return errors.New("defaults.architecture must be amd64 or arm64")
+	}
+	if cfg.Defaults.CPU < 1 || cfg.Defaults.CPU > 64 {
+		return errors.New("defaults.cpu must be between 1 and 64")
+	}
+	if cfg.Defaults.Memory == "" || cfg.Defaults.Disk == "" || cfg.Defaults.Image == "" {
+		return errors.New("defaults.memory, defaults.disk and defaults.image are required")
+	}
+	if cfg.Incus.Server.URL == "" || cfg.Incus.Project == "" ||
+		cfg.Incus.Client.Certificate == "" || cfg.Incus.Client.Key == "" ||
+		cfg.Incus.Server.Certificate == "" {
+		return errors.New("Incus mTLS server, project, client certificate/key and server certificate are required")
+	}
+	if strings.TrimSpace(cfg.Github.Token) == "" || strings.TrimSpace(cfg.Github.Webhook.Key) == "" {
+		return errors.New("GitHub API token and webhook secret are required")
+	}
+	if cfg.Github.Agent.Version == "" {
+		return errors.New("github.agent.version is required")
+	}
+	return nil
+}
+
 func main() {
-	// Load the configuration.
+	if len(os.Args) != 2 {
+		slog.Error("usage: gh-actions-manager <config.yml>")
+		os.Exit(2)
+	}
 	data, err := os.ReadFile(os.Args[1])
 	if err != nil {
 		slog.Error("failed to read the configuration", "err", err)
 		os.Exit(1)
 	}
-
-	err = yaml.Unmarshal(data, &config)
+	config, err = loadConfig(data)
 	if err != nil {
-		slog.Error("failed to parse the configuration", "err", err)
+		slog.Error("invalid configuration", "err", err)
 		os.Exit(1)
 	}
 
-	// Connect to Github.
-	err = ghConnect()
-	if err != nil {
-		slog.Error("failed to connect to Github", "err", err)
+	if err = ghConnect(); err != nil {
+		slog.Error("failed to connect to GitHub", "err", err)
 		os.Exit(1)
 	}
-
-	// Login to LXD.
-	err = incusConnect()
-	if err != nil {
+	if err = incusConnect(); err != nil {
 		slog.Error("failed to connect to Incus", "err", err)
 		os.Exit(1)
 	}
 
-	// Start the web server.
-	http.HandleFunc("/", ghHandle)
-
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", ghHandle)
 	server := &http.Server{
 		Addr:              config.Daemon.Listen,
+		Handler:           mux,
 		ReadHeaderTimeout: 3 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
-
-	err = server.ListenAndServe()
-	if err != nil {
-		slog.Error("failed start server", "err", err)
+	if err = server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		slog.Error("failed to start server", "err", err)
 		os.Exit(1)
 	}
 }
