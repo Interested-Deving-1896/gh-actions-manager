@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Config represents the GitHub Actions Manager configuration.
 type Config struct {
 	Defaults struct {
 		Architecture string `yaml:"architecture"`
