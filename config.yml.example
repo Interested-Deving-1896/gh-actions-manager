@@ -1,5 +1,5 @@
 defaults:
-  archtecture: amd64
+  architecture: amd64
   cpu: 4
   memory: 4GiB
   disk: 50GiB
