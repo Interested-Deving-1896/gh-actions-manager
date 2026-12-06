@@ -99,7 +99,108 @@ var (
 
 var (
 	)
-	resourcePattern   = regexp.MustCompile(`^[1-9][0-9]{0,5}(?:MiB|GiB|TiB)?$`)
+	resourcePattern   = regexp.MustCompile(`^[1-9][0-9]{0,5}(?:M|G|T|MiB|GiB|TiB)?package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/go-github/v67/github"
+)
+
+const maxWebhookBodyBytes = 1 << 20
+
+var (
+	errWebhookTooLarge = errors.New("webhook body exceeds size limit")
+	errWebhookMethod   = errors.New("webhook must use POST")
+	errWebhookEvent    = errors.New("unsupported GitHub event")
+	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
+)
+
+var (
+	githubNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/go-github/v67/github"
+)
+
+const maxWebhookBodyBytes = 1 << 20
+
+var (
+	errWebhookTooLarge = errors.New("webhook body exceeds size limit")
+	errWebhookMethod   = errors.New("webhook must use POST")
+	errWebhookEvent    = errors.New("unsupported GitHub event")
+	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
+)
+
+var (
+	)
+	repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/go-github/v67/github"
+)
+
+const maxWebhookBodyBytes = 1 << 20
+
+var (
+	errWebhookTooLarge = errors.New("webhook body exceeds size limit")
+	errWebhookMethod   = errors.New("webhook must use POST")
+	errWebhookEvent    = errors.New("unsupported GitHub event")
+	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
+)
+
+var (
+	)
+	)
 	imagePattern      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$`)
 )
 
@@ -120,6 +221,19 @@ type ghWebhook struct {
 			Login string `json:"login"`
 		} `json:"owner"`
 	} `json:"repository"`
+}
+
+func normalizeResource(value string) string {
+	switch {
+	case strings.HasSuffix(value, "G"):
+		return strings.TrimSuffix(value, "G") + "GiB"
+	case strings.HasSuffix(value, "M"):
+		return strings.TrimSuffix(value, "M") + "MiB"
+	case strings.HasSuffix(value, "T"):
+		return strings.TrimSuffix(value, "T") + "TiB"
+	default:
+		return value
+	}
 }
 
 func ghConnect() error {
@@ -258,7 +372,7 @@ func ghHandleRequest(ctx context.Context, r *http.Request) error {
 			if !resourcePattern.MatchString(fields[1]) {
 				return fmt.Errorf("%w: invalid memory label", errWebhookPayload)
 			}
-			instMemory = strings.Replace(fields[1], "G", "GiB", 1)
+			instMemory = normalizeResource(fields[1])
 		case "disk":
 			if !resourcePattern.MatchString(fields[1]) {
 				return fmt.Errorf("%w: invalid disk label", errWebhookPayload)
