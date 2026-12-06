@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -57,7 +58,7 @@ func TestWebhookRejectsMalformedSignature(t *testing.T) {
 	config.Github.Webhook.Key = "test-secret"
 	req := signedRequest("null")
 	req.Header.Set("X-Hub-Signature-256", "sha256=not-hex")
-	if err := ghHandleRequest(req.Context(), req); !errorsIs(err, errWebhookSignature) {
+	if err := ghHandleRequest(req.Context(), req); !errors.Is(err, errWebhookSignature) {
 		t.Fatalf("error = %v, want signature rejection", err)
 	}
 }
@@ -154,6 +155,3 @@ func TestSignatureUsesHMACSHA256(t *testing.T) {
 	if err := ghValidateSignature(req, body); err != nil { t.Fatalf("valid signature rejected: %v", err) }
 }
 
-func errorsIs(err, target error) bool {
-	return err != nil && (err == target || strings.Contains(err.Error(), target.Error()))
-}
