@@ -27,10 +27,78 @@ var (
 	errWebhookMethod   = errors.New("webhook must use POST")
 	errWebhookEvent    = errors.New("unsupported GitHub event")
 	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
 )
 
 var (
-	githubNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
+	githubNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/go-github/v67/github"
+)
+
+const maxWebhookBodyBytes = 1 << 20
+
+var (
+	errWebhookTooLarge = errors.New("webhook body exceeds size limit")
+	errWebhookMethod   = errors.New("webhook must use POST")
+	errWebhookEvent    = errors.New("unsupported GitHub event")
+	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
+)
+
+var (
+	)
+	repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/go-github/v67/github"
+)
+
+const maxWebhookBodyBytes = 1 << 20
+
+var (
+	errWebhookTooLarge = errors.New("webhook body exceeds size limit")
+	errWebhookMethod   = errors.New("webhook must use POST")
+	errWebhookEvent    = errors.New("unsupported GitHub event")
+	errWebhookPayload  = errors.New("invalid workflow_job payload")
+	errWebhookSignature = errors.New("invalid webhook signature")
+)
+
+var (
+	)
 	resourcePattern   = regexp.MustCompile(`^[1-9][0-9]{0,5}(?:MiB|GiB|TiB)?$`)
 	imagePattern      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$`)
 )
@@ -90,8 +158,10 @@ func webhookHTTPStatus(err error) int {
 		return http.StatusRequestEntityTooLarge
 	case errors.Is(err, errWebhookPayload):
 		return http.StatusBadRequest
-	default:
+	case errors.Is(err, errWebhookSignature):
 		return http.StatusUnauthorized
+	default:
+		return http.StatusInternalServerError
 	}
 }
 
@@ -129,7 +199,7 @@ func ghHandleRequest(ctx context.Context, r *http.Request) error {
 		return errWebhookTooLarge
 	}
 	if err := ghValidateSignature(r, body); err != nil {
-		return err
+		return fmt.Errorf("%w: %v", errWebhookSignature, err)
 	}
 
 	var req *ghWebhook
@@ -146,7 +216,7 @@ func ghHandleRequest(ctx context.Context, r *http.Request) error {
 	}
 	if req.Workflow.ID <= 0 ||
 		!githubNamePattern.MatchString(req.Repository.Owner.Login) ||
-		!githubNamePattern.MatchString(req.Repository.Name) ||
+		!repositoryPattern.MatchString(req.Repository.Name) ||
 		len(req.Workflow.Labels) == 0 {
 		return fmt.Errorf("%w: missing or invalid job/repository/labels", errWebhookPayload)
 	}
