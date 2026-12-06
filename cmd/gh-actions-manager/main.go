@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -65,8 +66,11 @@ func loadConfig(data []byte) (*Config, error) {
 		return nil, fmt.Errorf("decode configuration: %w", err)
 	}
 	var extra any
-	if err := decoder.Decode(&extra); err == nil {
-		return nil, errors.New("configuration must contain exactly one YAML document")
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, errors.New("configuration must contain exactly one YAML document")
+		}
+		return nil, fmt.Errorf("decode trailing configuration data: %w", err)
 	}
 	if err := validateConfig(cfg); err != nil {
 		return nil, err
